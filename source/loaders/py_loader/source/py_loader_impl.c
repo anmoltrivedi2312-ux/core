@@ -3071,6 +3071,10 @@ void py_loader_impl_handle_destroy(struct loader_impl_py_handle_type *py_handle)
 
 int py_loader_impl_load_from_file_path(struct loader_impl_py_type *py_impl, struct loader_impl_py_handle_module_type *module, const loader_path path, PyObject **exception, int run_main)
 {
+	/* Release the exception of the previous attempt, this reference owns it */
+	Py_DecRef(*exception);
+	*exception = NULL;
+
 	if (run_main == 0)
 	{
 		static const char name[] = "__main__";
@@ -3080,8 +3084,6 @@ int py_loader_impl_load_from_file_path(struct loader_impl_py_type *py_impl, stru
 	{
 		loader_name name = { 0 };
 		size_t size = portability_path_get_fullname(path, strnlen(path, LOADER_PATH_SIZE) + 1, name, LOADER_NAME_SIZE);
-
-		*exception = NULL;
 
 		if (size <= 1)
 		{
@@ -3148,6 +3150,8 @@ int py_loader_impl_load_from_module(struct loader_impl_py_type *py_impl, struct 
 {
 	size_t length = strlen(path);
 
+	/* Release the exception of the previous attempt, this reference owns it */
+	Py_DecRef(*exception);
 	*exception = NULL;
 
 	if (length == 0)
@@ -3357,6 +3361,8 @@ loader_handle py_loader_impl_load_from_file(struct loader_impl_type *impl, const
 		PyErr_Clear();
 	}
 
+	Py_DecRef(exception);
+
 	/* End of recursive call */
 	Py_LeaveRecursiveCall();
 
@@ -3371,6 +3377,9 @@ error_import_module:
 		PyErr_Clear();
 	}
 	Py_DecRef(exception);
+
+	/* End of recursive call */
+	Py_LeaveRecursiveCall();
 error_recursive_call:
 	py_loader_thread_release();
 	py_loader_impl_handle_destroy(py_handle);
@@ -3412,7 +3421,7 @@ loader_handle py_loader_impl_load_from_memory(struct loader_impl_type *impl, con
 	/* Possibly a recursive call */
 	if (Py_EnterRecursiveCall(" while loading a module from memory in Python Loader") != 0)
 	{
-		goto error_import_module;
+		goto error_recursive_call;
 	}
 
 	struct loader_impl_py_type *py_impl = loader_impl_get(impl);
@@ -3437,6 +3446,9 @@ loader_handle py_loader_impl_load_from_memory(struct loader_impl_type *impl, con
 	return (loader_handle)py_handle;
 
 error_import_module:
+	/* End of recursive call */
+	Py_LeaveRecursiveCall();
+error_recursive_call:
 	if (PyErr_Occurred() != NULL)
 	{
 		PyErr_Clear();
