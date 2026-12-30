@@ -58,6 +58,11 @@ PY_LOADER_NO_EXPORT struct value_type *py_loader_impl_capi_to_value(struct loade
 
 PY_LOADER_NO_EXPORT PyObject *py_loader_impl_value_to_capi(struct loader_impl_type *impl, type_id id, struct value_type *v);
 
+PY_LOADER_NO_EXPORT int py_loader_impl_value_to_capi_ex(struct loader_impl_type *impl, type_id id, struct value_type *v, PyObject **out);
+
+/* Consumes (Py_DecRef) the exception reference */
+PY_LOADER_NO_EXPORT void py_loader_impl_exception_raise(PyObject *exc);
+
 PY_LOADER_NO_EXPORT PyObject *py_loader_impl_capsule_new_null(void);
 
 PY_LOADER_NO_EXPORT int py_loader_impl_initialize_asyncio_module(struct loader_impl_py_type *py_impl, const int host);
