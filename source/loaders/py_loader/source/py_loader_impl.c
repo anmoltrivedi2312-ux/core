@@ -3238,6 +3238,9 @@ void py_loader_impl_handle_destroy(struct loader_impl_py_handle_type *py_handle)
 
 int py_loader_impl_load_from_file_path(struct loader_impl_py_type *py_impl, struct loader_impl_py_handle_module_type *module, const loader_path path, PyObject **exception, int run_main)
 {
+	Py_DecRef(*exception);
+	*exception = NULL;
+
 	if (run_main == 0)
 	{
 		static const char name[] = "__main__";
@@ -3247,8 +3250,6 @@ int py_loader_impl_load_from_file_path(struct loader_impl_py_type *py_impl, stru
 	{
 		loader_name name = { 0 };
 		size_t size = portability_path_get_fullname(path, strnlen(path, LOADER_PATH_SIZE) + 1, name, LOADER_NAME_SIZE);
-
-		*exception = NULL;
 
 		if (size <= 1)
 		{
@@ -3315,6 +3316,7 @@ int py_loader_impl_load_from_module(struct loader_impl_py_type *py_impl, struct 
 {
 	size_t length = strlen(path);
 
+	Py_DecRef(*exception);
 	*exception = NULL;
 
 	if (length == 0)
