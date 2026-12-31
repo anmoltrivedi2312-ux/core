@@ -69,6 +69,33 @@ TEST_F(metacall_python_fail_test, DefaultConstructor)
 
 		// Print traceback
 		EXPECT_EQ((int)1, (int)metacall_load_from_file("py", py_scripts_non_installed, sizeof(py_scripts_non_installed) / sizeof(py_scripts_non_installed[0]), NULL));
+
+		const char leak_helper[] =
+			"import gc\n"
+			"def live_import_errors():\n"
+			"\tgc.collect()\n"
+			"\treturn sum(1 for o in gc.get_objects() if isinstance(o, (FileNotFoundError, ImportError)))\n";
+
+		ASSERT_EQ((int)0, (int)metacall_load_from_memory("py", leak_helper, sizeof(leak_helper), NULL));
+
+		metacall_value_t *ret = metacall("live_import_errors");
+		ASSERT_NE((void *)NULL, (void *)ret);
+		const long errors_before = metacall_value_to_long(ret);
+		metacall_value_destroy(ret);
+
+		const char *missing_scripts[] = {
+			"metacall_python_fail_test_missing_module"
+		};
+
+		for (int i = 0; i < 10; ++i)
+		{
+			EXPECT_EQ((int)1, (int)metacall_load_from_file("py", missing_scripts, sizeof(missing_scripts) / sizeof(missing_scripts[0]), NULL));
+		}
+
+		ret = metacall("live_import_errors");
+		ASSERT_NE((void *)NULL, (void *)ret);
+		EXPECT_EQ(errors_before, metacall_value_to_long(ret));
+		metacall_value_destroy(ret);
 	}
 #endif /* OPTION_BUILD_LOADERS_PY */
 
